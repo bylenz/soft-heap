@@ -1,0 +1,11 @@
+# Build output
+build/
+
+# CMake cache
+.cache/
+
+# CMake compile commands
+compile_commands.json
+
+# macOS
+.DS_Store
