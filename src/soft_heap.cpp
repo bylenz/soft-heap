@@ -8,7 +8,6 @@
 #include <random>
 
 // Soft heap implementation based on Kaplan - Zwick 2009
-
 static int R = 1;
 
 struct soft_node {

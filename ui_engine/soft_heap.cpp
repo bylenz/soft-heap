@@ -4,6 +4,7 @@
 #include <climits>
 #include <cmath>
 
+// Soft heap implementation based on Kaplan - Zwick 2009
 static int R = 1;
 
 soft_node::soft_node(int key)
