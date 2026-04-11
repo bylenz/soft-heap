@@ -43,7 +43,16 @@ make
 - `make run` ejecuta el pipeline de evaluación: demo de inserciones, comparación con `std::priority_queue`, conteo de corruptos y benchmarks sintéticos.
 
 **Demo**
-- [Ver demo](https://drive.google.com/file/d/18HrPTgoASDCSQDH1rLOtDNlLTsH_y0ms/view?usp=sharing)
+- [Ver demo](https://drive.google.com/file/d/13sWOAvuGjAb9BEOmtdb8k1EKCPqZSB1M/view?usp=sharing)
+
+Estado inicial:
+![ss1](images/ss1.png)
+
+Despues de insertar 1024 elementos con ε=5 (exagerado):
+![ss2](images/ss2.png)
+
+---
+
 
 **Benchmarks**
 
