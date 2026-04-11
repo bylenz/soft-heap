@@ -26,8 +26,8 @@ struct soft_heap
     soft_heap() = default;
 };
 
-void set_R(float eps = 0.1f, int m = 5);
-
+int set_R(float eps = 0.1f, int m = 5);
+int get_R();
 void sift(soft_node *node);
 soft_node *meld_trees(soft_node *t1, soft_node *t2);
 soft_node *find_min_root(const soft_heap &heap);

@@ -16,11 +16,15 @@
 #include <unordered_set>
 #include <vector>
 
+
+#define EPSILON 5.0F
+
 static constexpr float kLayoutUnit = 180.0f;
 static constexpr float kLevelGap = 150.0f;
 static constexpr float kRootGap = 90.0f;
-static constexpr float kNodeWidth = 150.0f;
+static constexpr float kNodeWidth = 90.0f;
 static constexpr float kNodeHeight = 76.0f;
+static constexpr float kNodeMinScale = 0.15f;
 static constexpr float kTopMargin = 96.0f;
 static constexpr float kPi = 3.14159265358979323846f;
 static constexpr float kSpringStiffness = 42.0f;
@@ -30,8 +34,8 @@ static constexpr float kScaleDamping = 12.0f;
 static constexpr float kLatentSpeed = 0.55f;
 static constexpr float kLatentAmpX = 2.20f;
 static constexpr float kLatentAmpY = 1.85f;
-static constexpr int kBatchRangeMin = -100;
-static constexpr int kBatchRangeMax = 9999;
+static constexpr int kBatchRangeMin = -256;
+static constexpr int kBatchRangeMax = 8192;
 
 enum Side
 {
@@ -93,6 +97,7 @@ struct Engine
     float batchInterval = 0.07f;
     float batchTimer = 0.0f;
     uint32_t rngState = 0xA341316Cu;
+    int R_current = 0;
 
     Engine(int width, int height)
         : fb(width, height),
@@ -446,10 +451,12 @@ static void render_hud(Engine *e)
     char lineA[256];
     std::snprintf(lineA,
                   sizeof(lineA),
-                  "ENLEC SOFT HEAP RENDERER  | size:%d roots:%d zoom:%.2f",
+                  "ENLEC SOFT HEAP RENDERER  | size:%d roots:%d zoom:%.2f epsilon: %.2f R:%d",
                   e->heap.size,
                   root_count(e->heap),
-                  e->zoom);
+                  e->zoom,
+                  EPSILON,
+                  e->R_current);
     draw_text(e->fb, 12, 12, lineA, 0xFFFFFFFF, 0xFF000000);
 
     char lineB[256];
@@ -491,6 +498,16 @@ static void render_hud(Engine *e)
                   kBatchRangeMax,
                   e->animationSpeed);
     draw_text(e->fb, 12, 60, lineD, 0xFF95B7D8, 0xFF000000);
+
+
+    //Draw small cursor at the center of the viewport. 
+    const int cursorSize = 4;
+    const int centerX =  e->fb.width / 2; //
+    const int centerY = e->fb.height / 2; //
+
+    draw_line(e->fb, centerX - cursorSize, centerY, centerX + cursorSize, centerY, 0xFFFF0000);
+    draw_line(e->fb, centerX, centerY - cursorSize, centerX, centerY + cursorSize, 0xFFFF0000);
+
 }
 
 Engine *engine_create(int width, int height)
@@ -501,7 +518,7 @@ Engine *engine_create(int width, int height)
 void engine_init(Engine *e)
 {
     // Force R=1 in visual mode so rank-1+ grouping is visible in the graph.
-    set_R(1.0f, 1);
+    e->R_current = set_R(EPSILON);
     const int demoData[] = {34, 8, 90, 12, 5, 64, 27, 71, 19, 2, 43, 58, 11, 6};
     for (int value : demoData)
         insert(e->heap, value);
@@ -518,7 +535,7 @@ void engine_update(Engine *e, float dt)
 
     const Uint8 *keys = SDL_GetKeyboardState(nullptr);
 
-    const float worldStep = (360.0f * dt) / std::max(0.25f, e->zoom);
+    const float worldStep = (360.0f * 2 * dt) / std::max(0.25f, e->zoom);
     bool movedByUser = false;
     if (keys[SDL_SCANCODE_LEFT])
     {
@@ -552,12 +569,33 @@ void engine_update(Engine *e, float dt)
     const bool zoomOut = keys[SDL_SCANCODE_MINUS] || keys[SDL_SCANCODE_KP_MINUS];
     const float zoomRate = 1.6f;
     const float zoomFactor = 1.0f + zoomRate * dt;
-    if (zoomIn)
-        e->zoom *= zoomFactor;
-    if (zoomOut)
-        e->zoom /= zoomFactor;
 
-    e->zoom = std::clamp(e->zoom, 0.25f, 3.4f);
+    const float oldZoom = e->zoom;
+    float newZoom = oldZoom;
+    if (zoomIn)
+        newZoom = oldZoom * zoomFactor;
+    if (zoomOut)
+        newZoom = oldZoom / zoomFactor;
+
+    newZoom = std::clamp(newZoom, 0.1f, 3.4f);
+
+    if (newZoom != oldZoom)
+    {
+        // Keep the world point that is currently at the viewport center
+        // fixed while zooming. Note: world_to_screen_x/y use different
+        // screen anchors (x uses fb.width*0.5f, y uses kTopMargin), so
+        // compute world coords under the visual center and adjust pan.
+        const float centerScreenX = float(e->fb.width) * 0.5f;
+        const float centerScreenY = float(e->fb.height) * 0.5f;
+
+        const float worldCX = (centerScreenX - float(e->fb.width) * 0.5f) / oldZoom + e->panX;
+        const float worldCY = (centerScreenY - kTopMargin) / oldZoom + e->panY;
+
+        e->panX = worldCX - (centerScreenX - float(e->fb.width) * 0.5f) / newZoom;
+        e->panY = worldCY - (centerScreenY - kTopMargin) / newZoom;
+
+        e->zoom = newZoom;
+    }
 
     if (e->batchRemaining > 0)
     {
@@ -634,8 +672,8 @@ void engine_render(Engine *e, SDL_Texture *sdl_fb_texture, float dt)
     if (e->layoutDirty)
         rebuild_layout(e);
 
-    const int nodeW = std::max(28, int(std::lround(kNodeWidth * e->zoom)));
-    const int nodeH = std::max(22, int(std::lround(kNodeHeight * e->zoom)));
+    const int nodeW = std::max(int(kNodeWidth * kNodeMinScale), int(std::lround(kNodeWidth * e->zoom)));
+    const int nodeH = std::max(int(kNodeHeight * kNodeMinScale), int(std::lround(kNodeHeight * e->zoom)));
 
     for (const auto &edge : e->treeEdges)
     {

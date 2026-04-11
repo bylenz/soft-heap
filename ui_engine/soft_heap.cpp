@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
-
+#include <iostream>
 // Soft heap implementation based on Kaplan - Zwick 2009
 static int R = 1;
 
@@ -277,8 +277,15 @@ void clear_heap(soft_heap &heap)
     heap.size = 0;
 }
 
-void set_R(float eps, int m)
+int set_R(float eps, int m)
 {
     R = m + static_cast<int>(std::ceil(std::log2(1.0f / eps)));
+    std::cout << "Set R to " << R << " for epsilon=" << eps << " and m=" << m << std::endl;
+    return R;
+}
+
+int get_R()
+{
+    return R;
 }
 
