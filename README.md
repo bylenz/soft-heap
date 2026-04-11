@@ -46,6 +46,7 @@ make
 - [Ver demo](https://drive.google.com/file/d/18HrPTgoASDCSQDH1rLOtDNlLTsH_y0ms/view?usp=sharing)
 
 **Benchmarks resumidos**
+
 Demo pequeño (insert con 1024 elementos): el heap imprime la raíz con `CKey: -892` y estructura truncada para lectura:
 - Conteo de elementos corruptos tras la demo: **129**.
 - Comparación `find_min` con `std::priority_queue`: ambos devuelven `-1023` en el mismo prefijo de datos.
