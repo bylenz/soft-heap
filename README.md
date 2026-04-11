@@ -13,6 +13,7 @@
 - **Objetivo del repo:** implementar un Soft Heap fiel al planteamiento de Kaplan & Zwick (2009) y **medir** su comportamiento con diferentes valores de $\epsilon$ en benchmarks controlados.
 - **Descripción:** un soft heap permite corromper algunas claves (aumentarlas) para acelerar operaciones amortizadas como `meld` y `extract_min`.
 - **API principal:** `set_R`, `insert`, `find_min`, `extract_min`, `meld_heaps`, `corrupted_count`, `print_heap`, `clear_heap`.
+- **Implementación** basada en la propuesta hecha en *A simpler implementation and analysis of Chazelle's Soft Heaps* por Haim Kaplan y Uri Zwick en el 2009.
 
 **Lógica del Soft Heap (explicación clara y corta)**
 - **Idea central:** se permite que algunas claves se “inflen” (corrompan) para lograr mejores tiempos amortizados. El heap sigue dando mínimos aproximados, pero controla la fracción de corruptos por $\epsilon$.
