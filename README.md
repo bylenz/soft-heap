@@ -10,21 +10,26 @@
 **Fecha:** 4/10/2026
 
 **Resumen**
-- **Descripción:** Implementación en C++ de la estructura de datos Soft Heap siguiendo las ideas de Kaplan & Zwick (2009). Un soft heap sacrifica la exactitud de algunas claves (las marca como "corruptas") para optimizar la complejidad amortizada de operaciones como `meld` y `extract_min`.
+- **Objetivo del repo:** implementar un Soft Heap fiel al planteamiento de Kaplan & Zwick (2009) y **medir** su comportamiento con diferentes valores de $\epsilon$ en benchmarks controlados.
+- **Descripción:** un soft heap permite corromper algunas claves (aumentarlas) para acelerar operaciones amortizadas como `meld` y `extract_min`.
 - **API principal:** `set_R`, `insert`, `find_min`, `extract_min`, `meld_heaps`, `corrupted_count`, `print_heap`, `clear_heap`.
 
-**Principio de funcionamiento (breve)**
-- **Nodo (`soft_node`):** almacena una lista de elementos, un `ckey` (clave corrupta), grado/`rank` y punteros a hijos/vecinos.
-- **Parámetro R / ε:** el parámetro `R` (derivado de `epsilon` y `m`) controla a partir de qué `rank` los nodos pueden almacenar más elementos antes de propagar (y por tanto cuántas claves pueden quedar corruptas). Ajustando `epsilon` aumentamos/reducimos la fracción máxima de elementos corruptos.
-- **Sift / Meld:** los árboles se combinan por grado (rank) al estilo de montículos binomiales; `sift` agota elementos de hijos cuando es necesario y actualiza `ckey`.
+**Lógica del Soft Heap (explicación clara y corta)**
+- **Idea central:** se permite que algunas claves se “inflen” (corrompan) para lograr mejores tiempos amortizados. El heap sigue dando mínimos aproximados, pero controla la fracción de corruptos por $\epsilon$.
+- **Nodo (`soft_node`):** cada nodo almacena una lista de valores (`elements`) y un `ckey` (clave corrupta) que resume el mínimo aproximado del nodo.
+- **Estructura tipo binomial:** el heap es una lista de árboles por `rank`. Al combinar heaps (`meld_heaps`), se unen árboles de igual `rank`, similar a un heap binomial.
+- **Sift:** cuando un nodo queda sin elementos, extrae elementos de su hijo con menor `ckey` y actualiza su propio `ckey`. Esto propaga la corrupción de forma controlada.
+- **Garantía:** el número de corruptos se mantiene en orden de $\epsilon n$ (ver `corrupted_count`).
 
 **Estructura del repositorio**
-- **Código fuente:** `src/soft_heap.cpp`  
-- **Interfaz pública / includes:** `include/soft_heap.hpp`  
-- **Versión para UI/engine:** `ui_engine/soft_heap.cpp` y `ui_engine/soft_heap.hpp`
+- [src/soft_heap.cpp](src/soft_heap.cpp): implementación principal del soft heap.
+- [include/soft_heap.hpp](include/soft_heap.hpp): interfaz pública.
+- [ui_engine/soft_heap.cpp](ui_engine/soft_heap.cpp) y [ui_engine/soft_heap.hpp](ui_engine/soft_heap.hpp): versión alternativa usada por el engine/UI.
+- [src/main.cpp](src/main.cpp): ejecuta demos y benchmarks.
 
 **Parámetros de configuración**
-- Ajustar la tolerancia `epsilon` llamando a `set_R(float eps, int m)`. En este repositorio `set_R` tiene implementación compatible con la fórmula usada para calcular `R` a partir de `eps` y `m` — revisar `include/soft_heap.hpp` para valores por defecto.
+- Ajustar la tolerancia `epsilon` con `set_R(float eps, int m)`. Valores mayores de $\epsilon$ permiten más corrupción y tienden a ser más rápidos en escenarios con muchas mezclas.
+- `m` controla el desplazamiento base del `rank`. Mantenerlo fijo hace comparables los benchmarks.
 
 **Cómo compilar y ejecutar**
 - En Windows con `Makefile` disponible (desde la raíz del repo):
@@ -34,16 +39,13 @@ make
 ./soft_heap    # o el binario que genere el Makefile
 ```
 
-**Comandos de benchmark (ejemplo del repo)**
-- Para ejecutar la batería de pruebas y benchmarks usar `make run` (si existe el objetivo). Los scripts de prueba imprimen: demo, conteo de corruptos, comparaciones frente a `std::priority_queue` y benchmarks sintéticos.
+**Comandos de benchmark**
+- `make run` ejecuta el pipeline de evaluación: demo de inserciones, comparación con `std::priority_queue`, conteo de corruptos y benchmarks sintéticos.
 
-**Resultados (salida de ejemplo del experimento que acompaña al repo)**
-- Demo pequeño (insert con 1024 elementos): el heap resultante imprime la raíz con `CKey: -892` y estructura anidada (se muestra truncado en el log).
+**Benchmarks resumidos**
+Demo pequeño (insert con 1024 elementos): el heap imprime la raíz con `CKey: -892` y estructura truncada para lectura:
 - Conteo de elementos corruptos tras la demo: **129**.
-- Comparación `find_min` con `std::priority_queue`: ambos devuelven `-1023` para la extracción mínima en ese prefijo.
-
-**Benchmarks resumidos (salida del experimento)**
-**Benchmarks resumidos (salida del experimento)**
+- Comparación `find_min` con `std::priority_queue`: ambos devuelven `-1023` en el mismo prefijo de datos.
 
 Build-only (prefijos idénticos):
 
@@ -76,17 +78,11 @@ components=2048, candidates/component=128, extracts/merge=2, inserts/merge=2
 | 0.30 | 11 | 66  | 83.33% |
 | 0.50 | 15 | 66  | 77.27% |
 
-Estos resultados muestran que, en escenarios con muchos `meld` y topes de frontera (similares a pasos en algoritmos MST), el `soft_heap` puede ofrecer ganancias significativas frente a montículos binarios tradicionales, con la salvedad de introducir claves "corruptas" controladas por ε.
+**Cómo interpretar los benchmarks**
+- **Build-only:** mide costo de construcción del heap con prefijos idénticos de datos.
+- **ε vs errores:** valida empíricamente cómo crece la fracción de corruptos cuando aumenta $\epsilon$.
+- **MST-like:** simula actualizaciones de frontera con muchas mezclas (`meld`), donde el soft heap suele superar a montículos exactos.
 
-**Recomendaciones para el trabajo práctico**
-- Registrar la semilla aleatoria y los parámetros (n, ε, m) en cada corrida para reproducibilidad.
-- Usar `corrupted_count()` tras cada experimento para cuantificar la aproximación.
-- Añadir un objetivo `make test` con casos unitarios que verifiquen invariantes (p. ej. que el número de corruptos ≤ ε·n en promedio).
-
-**Contribución y licencia**
-- Para mejoras: abrir issues o PRs.  
-- Añadir una licencia en `LICENSE` si se va a publicar fuera del curso.
+Estos resultados muestran que, en escenarios con muchos `meld` y topes de frontera (similares a pasos en algoritmos MST), el `soft_heap` puede ofrecer ganancias significativas frente a montículos binarios tradicionales, con la salvedad de introducir claves "corruptas" controladas por $\epsilon$.
 
 ---
-
-_Archivo generado automáticamente para entrega de trabajo grupal. Completar los campos con nombre del proyecto, integrantes, fecha y URL del repositorio antes de la entrega._
