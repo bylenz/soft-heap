@@ -1,7 +1,7 @@
 CXX := g++
 CXXFLAGS := -std=c++17 -O2 -Iinclude -Wall -Wextra
 
-SRC := src/main.cpp src/soft_heap.cpp src/binary_heap.cpp
+SRC := src/main.cpp src/soft_heap.cpp src/mst.cpp
 OBJ := $(SRC:.cpp=.o)
 TARGET := soft_heap
 

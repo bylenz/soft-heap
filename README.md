@@ -45,13 +45,30 @@ make
 **Demo**
 - [Ver demo](https://drive.google.com/file/d/18HrPTgoASDCSQDH1rLOtDNlLTsH_y0ms/view?usp=sharing)
 
-**Benchmarks resumidos**
+**Benchmarks**
 
-Demo pequeño (insert con 1024 elementos): el heap imprime la raíz con `CKey: -892` y estructura truncada para lectura:
-- Conteo de elementos corruptos tras la demo: **129**.
-- Comparación `find_min` con `std::priority_queue`: ambos devuelven `-1023` en el mismo prefijo de datos.
+**Demo pequeño** (1024 elementos, ε=0.5):
+- Elementos corruptos: **129**
 
-Build-only (prefijos idénticos):
+**Comparación `find_min`:**
+| Estructura | Valor retornado |
+|---:|---:|
+| soft_heap | -1023 |
+| std::priority_queue | -1023 |
+
+**Extracción de 5 elementos:**
+
+| Iteración | soft_heap | std::priority_queue |
+|---:|---:|---:|
+| 1 | -1023 | -1023 |
+| 2 | -1010 | -1023 |
+| 3 | -997 | -1014 |
+| 4 | -992 | -1014 |
+| 5 | -1013  | -1013 |
+
+**Interpretación:** El soft heap corrompe claves (las aumenta) para lograr mejor rendimiento amortizado. Los valores extraídos son aproximados al mínimo real, pero la estructura garantiza que la fracción de elementos corruptos se mantiene en O(ε·n).
+
+**Build-only (prefijos idénticos, ε=0.5):**
 
 | n | soft_heap (ms) | priority_queue (ms) |
 |---:|---:|---:|
@@ -61,7 +78,7 @@ Build-only (prefijos idénticos):
 | 500_000 | 172 | 5  |
 | 1_000_000 | 345 | 10 |
 
-Prueba de ε vs conteo de errores (ejemplo):
+**Prueba de ε vs conteo de errores (ejemplo):**
 
 | ε | Size | Corrupted count | Corrupted % |
 |---:|---:|---:|---:|
@@ -70,7 +87,7 @@ Prueba de ε vs conteo de errores (ejemplo):
 | 0.30 | 10_000  | 840  | 8.40% |
 | 0.50 | 10_000  | 1_988 | 19.88% |
 
-Benchmark estilo MST (meld-heavy frontier updates):
+**Benchmark estilo MST (meld-heavy frontier updates):**
 
 components=2048, candidates/component=128, extracts/merge=2, inserts/merge=2
 

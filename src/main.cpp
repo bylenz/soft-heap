@@ -1,105 +1,17 @@
 #include "../include/soft_heap.hpp"
-#include "../include/binary_heap.hpp"
 #include "../include/graph.hpp"
 #include "../include/mst.hpp"
 
+#include <chrono>
 #include <iostream>
 #include <iomanip>
 #include <algorithm>
 #include <queue>
 #include <random>
 
+#include "../include/utils.hpp"
 
-std::vector<int> generate_random_numbers(int n, int min_val, int max_val) {
-    std::vector<int> values(n);
-    std::mt19937 rng(static_cast<unsigned>(std::random_device{}()));
-    std::uniform_int_distribution<int> dist(min_val, max_val);
-
-    for (int i = 0; i < n; ++i) {
-        values[i] = dist(rng);
-    }
-
-    return values;
-}
-
-long long time_ms(std::chrono::steady_clock::time_point start,
-                  std::chrono::steady_clock::time_point end) {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-}
-
-
-std::vector<std::vector<int>> build_initial_candidates(const MstLikeBenchmarkConfig& cfg, int seed) {
-    std::mt19937 rng(seed);
-    std::uniform_int_distribution<int> weight_dist(1, 1'000'000);
-    std::vector<std::vector<int>> initial(cfg.components);
-    for (int c = 0; c < cfg.components; ++c) {
-        initial[c].reserve(cfg.candidates_per_component);
-        for (int i = 0; i < cfg.candidates_per_component; ++i) initial[c].push_back(weight_dist(rng));
-    }
-    return initial;
-}
-
-long long run_soft_mst_like(const MstLikeBenchmarkConfig& cfg,
-                            const std::vector<std::vector<int>>& initial,
-                            float epsilon,
-                            int seed) {
-    set_R(epsilon);
-
-    std::mt19937 rng(seed);
-    std::uniform_int_distribution<int> random_weight(1, 1'000'000);
-
-    std::vector<soft_heap> heaps(cfg.components);
-    for (int component = 0; component < cfg.components; ++component) {
-        for (int weight : initial[component]) {
-            insert(heaps[component], weight);
-        }
-    }
-
-    std::vector<int> active(cfg.components);
-    for (int i = 0; i < cfg.components; ++i) {
-        active[i] = i;
-    }
-
-    const auto start = std::chrono::steady_clock::now();
-    while (active.size() > 1) {
-        std::shuffle(active.begin(), active.end(), rng);
-
-        std::vector<int> next_round;
-        next_round.reserve((active.size() + 1) / 2);
-
-        for (size_t i = 0; i + 1 < active.size(); i += 2) {
-            int left_heap = active[i];
-            int right_heap = active[i + 1];
-
-            if (heaps[left_heap].size < heaps[right_heap].size) {
-                std::swap(left_heap, right_heap);
-            }
-
-            heaps[left_heap] = meld_heaps(heaps[left_heap], heaps[right_heap]);
-            heaps[right_heap] = soft_heap();
-
-            int extracted = 0;
-            for (int k = 0; k < cfg.extracts_per_merge; ++k) {
-                extract_min(heaps[left_heap], extracted);
-            }
-
-            for (int k = 0; k < cfg.inserts_per_merge; ++k) {
-                insert(heaps[left_heap], random_weight(rng));
-            }
-
-            next_round.push_back(left_heap);
-        }
-
-        if (active.size() % 2 == 1) {
-            next_round.push_back(active.back());
-        }
-        active.swap(next_round);
-    }
-
-    const auto end = std::chrono::steady_clock::now();
-    return time_ms(start, end);
-}
-
+ 
 long long run_soft_heap_scaling_trial(const std::vector<int>& data, int n) {
     soft_heap heap;
     const auto start = std::chrono::steady_clock::now();
@@ -129,6 +41,7 @@ long long run_priority_queue_scaling_trial(const std::vector<int>& data, int n) 
     return time_ms(start, end);
 }
 
+// helper utilities moved to include/time_utils.hpp
 void benchmark_mst() {
     const MstLikeBenchmarkConfig cfg;
     const auto initial = build_initial_candidates(cfg, 20260410);
@@ -227,12 +140,17 @@ void run_demo_showcase() {
     soft_heap heap;
     std::priority_queue<int, std::vector<int>, std::greater<int>> pq;
 
-    std::cout << "Demo insert sequence: ";
-    for (int v : demo_values) { std::cout << v << " "; insert(heap, v); pq.push(v); }
-    std::cout << std::endl;
+    std::cout << "Demo insert sequence of " << demo_values.size() << " random values" << std::endl;
+    for (int v : demo_values) { 
+        //std::cout << v << " "; 
+        insert(heap, v); 
+        pq.push(v); 
+    }
+    std::cout << "Done inserting" << std::endl;
+    //std::cout << std::endl;
 
-    std::cout << "Soft heap after demo inserts:" << std::endl;
-    print_heap(heap);
+    //std::cout << "Soft heap after demo inserts:" << std::endl;
+    //print_heap(heap);
     std::cout << "Corrupted count: " << corrupted_count(heap) << std::endl;
 
     int heap_min = 0;
