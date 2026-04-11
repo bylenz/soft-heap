@@ -24,7 +24,7 @@
 **Estructura del repositorio**
 - [src/soft_heap.cpp](src/soft_heap.cpp): implementación principal del soft heap.
 - [include/soft_heap.hpp](include/soft_heap.hpp): interfaz pública.
-- [ui_engine/soft_heap.cpp](ui_engine/soft_heap.cpp) y [ui_engine/soft_heap.hpp](ui_engine/soft_heap.hpp): versión alternativa usada por el engine/UI.
+- [ui_engine/soft_heap.cpp](ui_engine/soft_heap.cpp) y [ui_engine/soft_heap.hpp](ui_engine/soft_heap.hpp): versión alternativa usada por el engine/UI (requiere framework propietario de dibujado/rendering).
 - [src/main.cpp](src/main.cpp): ejecuta demos y benchmarks.
 
 **Parámetros de configuración**
