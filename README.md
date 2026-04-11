@@ -27,6 +27,7 @@
 - [include/soft_heap.hpp](include/soft_heap.hpp): interfaz pública.
 - [ui_engine/soft_heap.cpp](ui_engine/soft_heap.cpp) y [ui_engine/soft_heap.hpp](ui_engine/soft_heap.hpp): versión alternativa usada por el engine/UI (solo se incluye el src sin el framework grafico).
 - [src/main.cpp](src/main.cpp): ejecuta demos y benchmarks.
+- [presentation.pdf](presentation.pdf): presentación usada en clase.
 
 **Parámetros de configuración**
 - Ajustar la tolerancia `epsilon` con `set_R(float eps, int m)`. Valores mayores de $\epsilon$ permiten más corrupción y tienden a ser más rápidos en escenarios con muchas mezclas.
