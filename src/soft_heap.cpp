@@ -1,6 +1,4 @@
 #include "soft_heap.hpp"
-#include "mst.hpp"
-
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -9,18 +7,20 @@
 #include <queue>
 #include <random>
 
-int g_soft_heap_rank_parameter = 1;
+// Soft heap implementation based on Kaplan - Zwick 2009
+
+static int R = 1;
 
 struct soft_node {
     int rank = 0;
-    int corrupted_key = 0;
+    int ckey = 0;
     soft_node* left = nullptr;
     soft_node* right = nullptr;
     soft_node* prev = nullptr;
     soft_node* next = nullptr;
     std::list<int> elements;
 
-    explicit soft_node(int key) : corrupted_key(key) {
+    explicit soft_node(int key) : ckey(key) {
         elements.push_back(key);
     }
 
@@ -33,23 +33,23 @@ void sift(soft_node* node) {
     }
 
     node->elements.clear();
-    node->corrupted_key = INT_MAX;
+    node->ckey = INT_MAX;
 
     if (!node->left && !node->right) {
         return;
     }
 
-    const unsigned int capacity = (node->rank <= g_soft_heap_rank_parameter)
+    const unsigned int capacity = (node->rank < R)
         ? 1u
-        : (1u << (node->rank - g_soft_heap_rank_parameter));
+        : (1u << (node->rank - R + 1));
 
     while (node->elements.size() < capacity && (node->left || node->right)) {
-        if (!node->left || (node->right && node->right->corrupted_key < node->left->corrupted_key)) {
+        if (!node->left || (node->right && node->right->ckey < node->left->ckey)) {
             std::swap(node->left, node->right);
         }
 
         node->elements.splice(node->elements.end(), node->left->elements);
-        node->corrupted_key = node->left->corrupted_key;
+        node->ckey = node->left->ckey;
 
         if (!node->left->left && !node->left->right) {
             soft_node* old_left = node->left;
@@ -86,7 +86,7 @@ soft_node* find_min_root_node(const soft_heap& heap) {
     soft_node* current = heap.first;
 
     while (current) {
-        if (!best || current->corrupted_key < best->corrupted_key) {
+        if (!best || current->ckey < best->ckey) {
             best = current;
         }
         current = current->next;
@@ -125,7 +125,7 @@ void print_tree(const soft_node* tree, int indent = 0, int max_depth = 5) {
     for (int i = 0; i < indent; ++i) {
         std::cout << "  ";
     }
-    std::cout << "CKey: " << tree->corrupted_key << ", rank: " << tree->rank << ", elements: ";
+    std::cout << "CKey: " << tree->ckey << ", rank: " << tree->rank << ", elements: ";
     for (int value : tree->elements) {
         std::cout << value << " ";
     }
@@ -136,7 +136,7 @@ void print_tree(const soft_node* tree, int indent = 0, int max_depth = 5) {
 }
 
 void set_R(float eps, int m) {
-    g_soft_heap_rank_parameter = m + 2 * static_cast<int>(std::ceil(std::log2(1.0f / eps)));
+    R = m + static_cast<int>(std::ceil(std::log2(1.0f / eps)));
 }
 
 soft_heap meld_heaps(soft_heap& first_heap, soft_heap& second_heap) {
@@ -275,7 +275,6 @@ int find_min(soft_heap& heap, int& min_key) {
     if (!heap.first || heap.size == 0 || !heap.min_root || heap.min_root->elements.empty()) {
         return -1;
     }
-
     min_key = heap.min_root->elements.front();
     return 0;
 }
@@ -290,6 +289,25 @@ int corrupted_count(const soft_heap& heap) {
     }
 
     return total;
+}
+
+void clear_tree(soft_node* node) {
+    if (!node)
+        return;
+    clear_tree(node->left);
+    clear_tree(node->right);
+    delete node;
+}
+
+void clear_heap(soft_node* heap_first) {
+    soft_node* current = heap_first;
+    while (current) {
+        soft_node* next = current->next;
+        current->prev = nullptr;
+        current->next = nullptr;
+        clear_tree(current);
+        current = next;
+    }
 }
 
 void print_heap(const soft_heap& heap) {
@@ -312,111 +330,3 @@ void print_heap(const soft_heap& heap) {
     }
 }
 
-std::vector<int> generate_random_numbers(int n, int min_val, int max_val) {
-    std::vector<int> values(n);
-    std::mt19937 rng(static_cast<unsigned>(std::random_device{}()));
-    std::uniform_int_distribution<int> dist(min_val, max_val);
-
-    for (int i = 0; i < n; ++i) {
-        values[i] = dist(rng);
-    }
-
-    return values;
-}
-
-long long time_ms(std::chrono::steady_clock::time_point start,
-                  std::chrono::steady_clock::time_point end) {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-}
-
-long long run_soft_mst_like(const MstLikeBenchmarkConfig& cfg,
-                            const std::vector<std::vector<int>>& initial,
-                            float epsilon,
-                            int seed) {
-    set_R(epsilon);
-
-    std::mt19937 rng(seed);
-    std::uniform_int_distribution<int> random_weight(1, 1'000'000);
-
-    std::vector<soft_heap> heaps(cfg.components);
-    for (int component = 0; component < cfg.components; ++component) {
-        for (int weight : initial[component]) {
-            insert(heaps[component], weight);
-        }
-    }
-
-    std::vector<int> active(cfg.components);
-    for (int i = 0; i < cfg.components; ++i) {
-        active[i] = i;
-    }
-
-    const auto start = std::chrono::steady_clock::now();
-
-    while (active.size() > 1) {
-        std::shuffle(active.begin(), active.end(), rng);
-
-        std::vector<int> next_round;
-        next_round.reserve((active.size() + 1) / 2);
-
-        for (size_t i = 0; i + 1 < active.size(); i += 2) {
-            int left_heap = active[i];
-            int right_heap = active[i + 1];
-
-            if (heaps[left_heap].size < heaps[right_heap].size) {
-                std::swap(left_heap, right_heap);
-            }
-
-            heaps[left_heap] = meld_heaps(heaps[left_heap], heaps[right_heap]);
-            heaps[right_heap] = soft_heap();
-
-            int extracted = 0;
-            for (int k = 0; k < cfg.extracts_per_merge; ++k) {
-                extract_min(heaps[left_heap], extracted);
-            }
-
-            for (int k = 0; k < cfg.inserts_per_merge; ++k) {
-                insert(heaps[left_heap], random_weight(rng));
-            }
-
-            next_round.push_back(left_heap);
-        }
-
-        if (active.size() % 2 == 1) {
-            next_round.push_back(active.back());
-        }
-
-        active.swap(next_round);
-    }
-
-    const auto end = std::chrono::steady_clock::now();
-    return time_ms(start, end);
-}
-
-long long run_soft_heap_scaling_trial(const std::vector<int>& data, int n) {
-    soft_heap heap;
-
-    const auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i < n; ++i) {
-        insert(heap, data[i]);
-    }
-
-    int extracted = 0;
-    while (heap.size > 0) {
-        extract_min(heap, extracted);
-    }
-
-    const auto end = std::chrono::steady_clock::now();
-    return time_ms(start, end);
-}
-
-long long run_priority_queue_scaling_trial(const std::vector<int>& data, int n) {
-    std::priority_queue<int, std::vector<int>, std::greater<int>> min_queue;
-
-    const auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i < n; ++i) {
-        min_queue.push(data[i]);
-    }
-    const auto end = std::chrono::steady_clock::now();
-
-    return time_ms(start, end);
-}
